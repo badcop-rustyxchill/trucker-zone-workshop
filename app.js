@@ -4,7 +4,7 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {greyPreview} from './grey-preview.js';
-import {buildTruckPreview} from './truck-preview.js';
+import {buildTruckPreview} from './truck-preview.js?v=measured';
 import {FlyControls} from './fly-controls.js';
 import {terrainColour,terrainMaterial} from './terrain-material.js';
 import {validateLootData,findLootConflicts} from './loot-spawns.js';
@@ -215,8 +215,8 @@ function updateTrucks(){
     }
   });
   $('truck-dimensions').textContent=shown.map(t=>{
-    const d=t.bounds.Size,c=t.bounds.Center;
-    return `${t.name}  ${d.x.toFixed(2)} W × ${d.y.toFixed(2)} H × ${d.z.toFixed(2)} L | Bounds centre ${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}`;
+    const d=t.visualBoundsThree[1].map((n,i)=>n-t.visualBoundsThree[0][i]),c=t.bounds.Size;
+    return `${t.name}  ${d[0].toFixed(2)} W × ${d[1].toFixed(2)} H × ${d[2].toFixed(2)} L (model) | Prefab bounds ${c.x.toFixed(2)} × ${c.y.toFixed(2)} × ${c.z.toFixed(2)}`;
   }).join(' / ');
 }
 function updateTrailers(){
