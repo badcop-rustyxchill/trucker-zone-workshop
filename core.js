@@ -14,6 +14,31 @@ export function settings(config, monument, create = false) {
   return config.Monuments[key];
 }
 export function points(config, monument, tab) { return settings(config,monument)?.[arrayKey(tab)] ?? []; }
+export const truckSettingKeys = {
+  enabled: 'Spawn shared trucks at configured monument truck spawn points',
+  mode: 'Fuel mode (Own, Fixed, Unlimited)',
+  amount: 'Starting low grade fuel (Fixed mode only)'
+};
+export const truckDefaults = {
+  [truckSettingKeys.enabled]: false,
+  [truckSettingKeys.mode]: 'Own',
+  [truckSettingKeys.amount]: 100
+};
+export const defaultTruckPrefabs = [
+  'assets/custom/SemiTruck_Green.prefab',
+  'assets/custom/EuroTruck_Black.prefab'
+];
+
+export function uniqueTruckPrefabs(paths) {
+  const seen = new Set();
+  return paths.map(path=>path.trim()).filter(path=>{
+    const key=path.toLowerCase();
+    if(!key||seen.has(key))return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function validateConfig(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !value.Monuments || typeof value.Monuments !== 'object' || Array.isArray(value.Monuments)) throw new Error('Choose a TruckerEvent configuration containing a Monuments object.');
   const vec = (p,label) => {if(!p || !['x','y','z'].every(a=>typeof p[a]==='number' && Number.isFinite(p[a]))) throw new Error(`${label} needs finite x, y and z coordinates.`);};
@@ -29,13 +54,27 @@ export function validateConfig(value) {
     }
   }
   const config=clone(value);
-  // Migrate the single truck path used by the first 1.1.3 editor.
-  const legacy=config['Event trucks']?.Prefab;
-  if(typeof legacy==='string'&&legacy.trim()) {
-    if(!Array.isArray(config['Truck prefabs']))config['Truck prefabs']=[legacy.trim()];
-    delete config['Event trucks'].Prefab;
+  // Migrate the earlier 1.1.3 settings, preserving the user's choices.
+  const old=config['Event trucks'];
+  if(old&&typeof old==='object'){
+    if(typeof old.Prefab==='string'&&old.Prefab.trim()&&!Array.isArray(config['Truck prefabs']))
+      config['Truck prefabs']=[old.Prefab.trim()];
+    const migrated={...old};
+    for(const [legacy,key] of Object.entries({
+      Enabled:truckSettingKeys.enabled,FuelMode:truckSettingKeys.mode,StartingFuel:truckSettingKeys.amount
+    })){
+      if(migrated[key]===undefined&&old[legacy]!==undefined)migrated[key]=old[legacy];
+      delete migrated[legacy];
+    }
+    delete migrated.Prefab;
+    delete migrated.RemoveEventLocks;
+    config['Event trucks']={...truckDefaults,...migrated};
   }
-  if(config['Truck prefabs']!==undefined&&(!Array.isArray(config['Truck prefabs'])||config['Truck prefabs'].some(p=>typeof p!=='string')))throw new Error('Truck prefabs must be an array of prefab paths.');
+  if(config['Truck prefabs']!==undefined){
+    if(!Array.isArray(config['Truck prefabs'])||config['Truck prefabs'].some(p=>typeof p!=='string'))
+      throw new Error('Truck prefabs must be an array of prefab paths.');
+    config['Truck prefabs']=uniqueTruckPrefabs(config['Truck prefabs']);
+  }
   return config;
 }
 export function exportConfig(config) {
@@ -45,7 +84,23 @@ export function exportConfig(config) {
     if(field!=='Delivery zones') p['Local rotation']=vector(p['Local rotation']);
     else p.Radius=round(p.Radius);
   }
-  return value;
+  // Place truck settings immediately after the trailer prefab list.
+  const ordered={};
+  const trucks=value['Event trucks']??{...truckDefaults};
+  const prefabs=value['Truck prefabs']??[...defaultTruckPrefabs];
+  for(const [key,entry] of Object.entries(value)){
+    if(key==='Event trucks'||key==='Truck prefabs')continue;
+    ordered[key]=entry;
+    if(key==='Trailer prefabs'){
+      ordered['Event trucks']=trucks;
+      ordered['Truck prefabs']=prefabs;
+    }
+  }
+  if(!Object.hasOwn(ordered,'Event trucks')){
+    ordered['Event trucks']=trucks;
+    ordered['Truck prefabs']=prefabs;
+  }
+  return ordered;
 }
 export function newPoint(tab,p={x:0,y:0,z:0}) {
   return tab!=='deliveries' ? {'Local position':vector(p),'Local rotation':{x:0,y:0,z:0}} : {'Local position':vector(p),'Radius':10};

@@ -8,7 +8,7 @@ import {buildTruckPreview} from './truck-preview.js?v=measured';
 import {FlyControls} from './fly-controls.js';
 import {terrainColour,terrainMaterial} from './terrain-material.js';
 import {validateLootData,findLootConflicts} from './loot-spawns.js';
-import {clone,round,vector,toView,fromView,arrayKey,settingsKey,settings,points,validateConfig,exportConfig,newPoint,sampleTerrain} from './core.js?truck-previews';
+import {clone,round,vector,toView,fromView,arrayKey,settingsKey,settings,points,validateConfig,exportConfig,newPoint,sampleTerrain,truckDefaults,truckSettingKeys,defaultTruckPrefabs,uniqueTruckPrefabs} from './core.js?truck-config';
 
 const $ = id => document.getElementById(id);
 const STORAGE='trucker-zone-workshop-v1';
@@ -58,9 +58,7 @@ function renderLibrary(){
   }
   if(!visible.length){const empty=document.createElement('div');empty.className='no-results';empty.textContent='No matching monuments. Try a different name or category.';list.append(empty);}
 }
-const truckDefaults={Enabled:false,FuelMode:'Own',StartingFuel:100,RemoveEventLocks:true};
-const defaultTruckPrefabs=['assets/custom/SemiTruck_Green.prefab','assets/custom/EuroTruck_Black.prefab'];
-const truckFields={enabled:'Enabled',mode:'FuelMode',amount:'StartingFuel',locks:'RemoveEventLocks'};
+const truckFields=truckSettingKeys;
 function refresh(){
   if(!state.monument)return;
   const list=points(state.config,state.monument,state.tab);state.index=Math.min(state.index,list.length-1);
@@ -71,7 +69,7 @@ function refresh(){
   if(document.activeElement!==$('truck-paths')) $('truck-paths').value=(state.config['Truck prefabs']??defaultTruckPrefabs).join('\n');
   $('tab-trucks').classList.toggle('active',state.tab==='trucks');
   $('truck-count').textContent=points(state.config,state.monument,'trucks').length;
-  $('truck-amount-row').hidden=options.FuelMode!=='Fixed';
+  $('truck-amount-row').hidden=options[truckSettingKeys.mode]!=='Fixed';
   for(const [id,key] of Object.entries(truckFields)){
     const input=$('truck-'+id);
     input[input.type==='checkbox'?'checked':'value']=options[key];
@@ -265,7 +263,7 @@ function wireUI(){
     edit(()=>state.config['Event trucks']={...truckDefaults,...state.config['Event trucks'],[key]:value});
   });
   on('truck-paths','change',({target})=>{
-    const paths=[...new Set(target.value.split(/\r?\n/).map(p=>p.trim()).filter(Boolean))];
+    const paths=uniqueTruckPrefabs(target.value.split(/\r?\n/));
     edit(()=>{state.config['Truck prefabs']=paths;});
   });
   on('truck-preview-model','change',updateTrailers);
