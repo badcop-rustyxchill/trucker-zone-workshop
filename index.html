@@ -30,8 +30,15 @@
       <div class="scene-meta"><span id="geometry-info">—</span><span id="terrain-info">Terrain template</span></div>
     </section>
     <aside class="inspector">
-      <div class="tabs"><button id="tab-spawns" class="active">Spawn points <span id="spawn-count">0</span></button><button id="tab-deliveries">Deliveries <span id="delivery-count">0</span></button></div>
-      <div class="point-heading"><span id="point-list-title">TRAILER SPAWNS</span><button id="add-point" class="text-button">+ Add point</button></div>
+      <div class="tabs"><button id="tab-spawns" class="active">Trailers <span id="spawn-count">0</span></button><button id="tab-trucks">Trucks <span id="truck-count"></span></button><button id="tab-deliveries">Deliveries <span id="delivery-count">0</span></button></div>
+      <section id="truck-settings" hidden style="padding:14px;font-size:12px;line-height:1.6">
+<label><input id="truck-enabled" type="checkbox"> Spawn event trucks</label>
+<label style="display:block">Truck prefab <input id="truck-path" style="width:100%"></label>
+<label>Fuel <select id="truck-mode"><option value="Own">Bring your own</option><option value="Fixed">Starting amount</option><option value="Unlimited">Unlimited · no tank</option></select></label>
+<label id="truck-amount-row">Low grade <input type="number" id="truck-amount" min="0" step="1"></label>
+<label style="display:block"><input id="truck-locks" type="checkbox"> Remove event truck and trailer locks</label>
+<p>Settings apply to all monuments. Each run uses the first free truck point here. Blue boxes show green semi bounds.</p>
+</section><div class="point-heading"><span id="point-list-title">TRAILER SPAWNS</span><button id="add-point" class="text-button">+ Add point</button></div>
       <div id="point-list"></div>
       <div id="inspector-empty" class="empty"><span>⌖</span><strong>No selection</strong><p>Add a point, then click Place to position it on the monument.</p></div>
       <section id="point-inspector" hidden>

@@ -3,7 +3,7 @@ export const round = n => Math.round(n * 10000) / 10000;
 export const vector = p => ({x:round(p?.x ?? 0),y:round(p?.y ?? 0),z:round(p?.z ?? 0)});
 export const toView = p => [p.x,p.y,-p.z];
 export const fromView = p => vector({x:p.x,y:p.y,z:-p.z});
-export const arrayKey = tab => tab === 'spawns' ? 'Spawn points' : 'Delivery zones';
+export const arrayKey = tab => tab === 'trucks' ? 'Truck spawn points' : tab === 'spawns' ? 'Spawn points' : 'Delivery zones';
 
 export function settingsKey(config, monument) {
   return Object.keys(config.Monuments).find(k => k.toLowerCase() === monument.key.toLowerCase() || k.toLowerCase() === monument.prefab.toLowerCase()) ?? monument.key;
@@ -19,11 +19,11 @@ export function validateConfig(value) {
   const vec = (p,label) => {if(!p || !['x','y','z'].every(a=>typeof p[a]==='number' && Number.isFinite(p[a]))) throw new Error(`${label} needs finite x, y and z coordinates.`);};
   for (const [key,s] of Object.entries(value.Monuments)) {
     if (!s || typeof s!=='object' || Array.isArray(s)) throw new Error(`Invalid monument settings: ${key}`);
-    for (const field of ['Spawn points','Delivery zones']) {
+    for (const field of ['Spawn points','Truck spawn points','Delivery zones']) {
       if (s[field]!==undefined && !Array.isArray(s[field])) throw new Error(`${key}: ${field} must be an array.`);
       for (const [i,p] of (s[field]??[]).entries()) {
         vec(p?.['Local position'],`${key}, ${field} #${i+1}`);
-        if(field==='Spawn points') vec(p['Local rotation'],`${key}, rotation #${i+1}`);
+        if(field!=='Delivery zones') vec(p['Local rotation'],`${key}, rotation #${i+1}`);
         else if(typeof p.Radius!=='number'||!Number.isFinite(p.Radius)||p.Radius<=0) throw new Error(`${key}, zone #${i+1}: radius must be greater than zero.`);
       }
     }
@@ -32,15 +32,15 @@ export function validateConfig(value) {
 }
 export function exportConfig(config) {
   const value = validateConfig(config);
-  for(const s of Object.values(value.Monuments)) for(const field of ['Spawn points','Delivery zones']) for(const p of s[field]??[]) {
+  for(const s of Object.values(value.Monuments)) for(const field of ['Spawn points','Truck spawn points','Delivery zones']) for(const p of s[field]??[]) {
     p['Local position']=vector(p['Local position']);
-    if(field==='Spawn points') p['Local rotation']=vector(p['Local rotation']);
+    if(field!=='Delivery zones') p['Local rotation']=vector(p['Local rotation']);
     else p.Radius=round(p.Radius);
   }
   return value;
 }
 export function newPoint(tab,p={x:0,y:0,z:0}) {
-  return tab==='spawns' ? {'Local position':vector(p),'Local rotation':{x:0,y:0,z:0}} : {'Local position':vector(p),'Radius':10};
+  return tab!=='deliveries' ? {'Local position':vector(p),'Local rotation':{x:0,y:0,z:0}} : {'Local position':vector(p),'Radius':10};
 }
 export function sampleTerrain(t,x,z) {
   if(!t) return null;

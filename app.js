@@ -7,7 +7,7 @@ import {greyPreview} from './grey-preview.js';
 import {FlyControls} from './fly-controls.js';
 import {terrainColour,terrainMaterial} from './terrain-material.js';
 import {validateLootData,findLootConflicts} from './loot-spawns.js';
-import {clone,round,vector,toView,fromView,arrayKey,settingsKey,settings,points,validateConfig,exportConfig,newPoint,sampleTerrain} from './core.js';
+import {clone,round,vector,toView,fromView,arrayKey,settingsKey,settings,points,validateConfig,exportConfig,newPoint,sampleTerrain} from './core.js?trucks';
 
 const $ = id => document.getElementById(id);
 const STORAGE='trucker-zone-workshop-v1';
@@ -57,24 +57,35 @@ function renderLibrary(){
   }
   if(!visible.length){const empty=document.createElement('div');empty.className='no-results';empty.textContent='No matching monuments. Try a different name or category.';list.append(empty);}
 }
+const truckDefaults={Enabled:false,Prefab:'assets/custom/SemiTruck_Green.prefab',FuelMode:'Own',StartingFuel:100,RemoveEventLocks:true};
+const truckFields={enabled:'Enabled',path:'Prefab',mode:'FuelMode',amount:'StartingFuel',locks:'RemoveEventLocks'};
 function refresh(){
   if(!state.monument)return;
   const list=points(state.config,state.monument,state.tab);state.index=Math.min(state.index,list.length-1);
+  const options={...truckDefaults,...state.config['Event trucks']};
+  $('truck-settings').hidden=state.tab!=='trucks';
+  $('tab-trucks').classList.toggle('active',state.tab==='trucks');
+  $('truck-count').textContent=points(state.config,state.monument,'trucks').length;
+  $('truck-amount-row').hidden=options.FuelMode!=='Fixed';
+  for(const [id,key] of Object.entries(truckFields)){
+    const input=$('truck-'+id);
+    input[input.type==='checkbox'?'checked':'value']=options[key];
+  }
   $('tab-spawns').classList.toggle('active',state.tab==='spawns');$('tab-deliveries').classList.toggle('active',state.tab==='deliveries');
   $('spawn-count').textContent=points(state.config,state.monument,'spawns').length;$('delivery-count').textContent=points(state.config,state.monument,'deliveries').length;
-  $('point-list-title').textContent=state.tab==='spawns'?'TRAILER SPAWNS':'DELIVERY SPHERES';$('add-point').textContent=state.tab==='spawns'?'+ Add point':'+ Add zone';
+  $('point-list-title').textContent=state.tab==='trucks'?'TRUCK SPAWNS':state.tab!=='deliveries'?'TRAILER SPAWNS':'DELIVERY SPHERES';$('add-point').textContent=state.tab!=='deliveries'?'+ Add point':'+ Add zone';
   const target=$('point-list');target.replaceChildren();
-  list.forEach((p,i)=>{const b=document.createElement('button');b.className=`point-row ${state.tab==='deliveries'?'delivery ':''}${i===state.index?'selected':''}`;const num=document.createElement('span');num.className='point-index';num.textContent=String(i+1).padStart(2,'0');const title=document.createElement('span');title.textContent=state.tab==='spawns'?'Trailer spawn':'Drop-off zone';const pos=document.createElement('span');pos.className='point-pos';pos.textContent=state.tab==='spawns'?`${p['Local rotation'].y.toFixed(0)}°`:`r ${p.Radius.toFixed(1)} m`;b.append(num,title,pos);b.addEventListener('click',()=>{state.index=i;setPlacing(false);refresh();persist();});target.append(b);});
-  const p=selectedPoint();$('point-inspector').hidden=!p;$('inspector-empty').hidden=!!p;$('rotation-fields').hidden=state.tab!=='spawns';$('radius-fields').hidden=state.tab!=='deliveries';
-  $('selected-title').textContent=`${state.tab==='spawns'?'Spawn':'Delivery zone'} ${String(state.index+1).padStart(2,'0')}`;
-  if(!p){$('inspector-empty').querySelector('strong').textContent=list.length?'No selection':(state.tab==='spawns'?'No trailer spawns':'No delivery zones');$('inspector-empty').querySelector('p').textContent=list.length?'Click a trailer or zone, or choose one from the list to edit.':'Add a point, then use Place to position it.';}
+  list.forEach((p,i)=>{const b=document.createElement('button');b.className=`point-row ${state.tab==='deliveries'?'delivery ':''}${i===state.index?'selected':''}`;const num=document.createElement('span');num.className='point-index';num.textContent=String(i+1).padStart(2,'0');const title=document.createElement('span');title.textContent=state.tab==='trucks'?'Truck spawn':state.tab!=='deliveries'?'Trailer spawn':'Drop-off zone';const pos=document.createElement('span');pos.className='point-pos';pos.textContent=state.tab!=='deliveries'?`${p['Local rotation'].y.toFixed(0)}°`:`r ${p.Radius.toFixed(1)} m`;b.append(num,title,pos);b.addEventListener('click',()=>{state.index=i;setPlacing(false);refresh();persist();});target.append(b);});
+  const p=selectedPoint();$('point-inspector').hidden=!p;$('inspector-empty').hidden=!!p;$('rotation-fields').hidden=state.tab==='deliveries';$('radius-fields').hidden=state.tab!=='deliveries';
+  $('selected-title').textContent=`${state.tab==='trucks'?'Truck':state.tab!=='deliveries'?'Spawn':'Delivery zone'} ${String(state.index+1).padStart(2,'0')}`;
+  if(!p){$('inspector-empty').querySelector('strong').textContent=list.length?'No selection':(state.tab==='trucks'?'No truck spawns':state.tab!=='deliveries'?'No trailer spawns':'No delivery zones');$('inspector-empty').querySelector('p').textContent=list.length?'Click a trailer or zone, or choose one from the list to edit.':'Add a point, then use Place to position it.';}
   refreshFields();
   const cfg=settings(state.config,state.monument);$('monument-enabled').checked=cfg?.Enabled??false;$('display-name').value=cfg?.['Display name']??'';$('allowed-types').value=(cfg?.['Allowed delivery types']??[]).join(', ');
   $('undo').disabled=!state.undo.length;$('redo').disabled=!state.redo.length;
   $('config-name').textContent=state.documentName;$('config-count').textContent=`${Object.keys(state.config.Monuments).length} configured`;
   renderLibrary();renderZones();syncProxy();updateTrailers();invalidate();
 }
-function refreshFields(){const p=selectedPoint();if(!p)return;for(const axis of ['x','y','z']){if(document.activeElement!==$('pos-'+axis))$('pos-'+axis).value=round(p['Local position'][axis]);if(state.tab==='spawns'&&document.activeElement!==$('rot-'+axis))$('rot-'+axis).value=round(p['Local rotation'][axis]);}if(state.tab==='deliveries'){$('radius').value=p.Radius;$('radius-slider').value=Math.min(60,p.Radius);$('sphere-size').textContent=`Diameter ${round(p.Radius*2)} m`;}}
+function refreshFields(){const p=selectedPoint();if(!p)return;for(const axis of ['x','y','z']){if(document.activeElement!==$('pos-'+axis))$('pos-'+axis).value=round(p['Local position'][axis]);if(state.tab!=='deliveries'&&document.activeElement!==$('rot-'+axis))$('rot-'+axis).value=round(p['Local rotation'][axis]);}if(state.tab==='deliveries'){$('radius').value=p.Radius;$('radius-slider').value=Math.min(60,p.Radius);$('sphere-size').textContent=`Diameter ${round(p.Radius*2)} m`;}}
 function disposeTree(root){if(!root)return;root.traverse(o=>{o.geometry?.dispose();for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}});root.removeFromParent();}
 function clearGroup(root){for(const c of [...root.children]){c.removeFromParent();c.traverse(o=>{if(o.userData.ownedGeometry)o.geometry?.dispose();if(o.userData.ownedMaterial)for(const m of (Array.isArray(o.material)?o.material:[o.material]))m?.dispose();});}}
 function own(object){object.userData.ownedGeometry=true;object.userData.ownedMaterial=true;return object;}
@@ -87,7 +98,7 @@ function initScene(){
   fly=new FlyControls(camera,renderer.domElement,invalidate,looking=>{document.body.classList.toggle('mouse-look',looking);if(gizmo){gizmo.enabled=!looking&&!state.placing;gizmo.getHelper().visible=!looking&&!!selectedPoint();}},()=>!state.placing&&!gizmo?.axis&&!gizmo?.dragging);
   proxy=new THREE.Object3D();scene.add(proxy);gizmo=new TransformControls(camera,renderer.domElement);gizmo.setSpace('local');gizmo.setSize(.85);scene.add(gizmo.getHelper());
   gizmo.addEventListener('dragging-changed',e=>{orbit.enabled=!e.value&&navigation==='orbit';fly.setEnabled(!e.value&&navigation==='fly');if(e.value)dragBefore=clone(state.config);else if(dragBefore){if(JSON.stringify(dragBefore)!==JSON.stringify(state.config))checkpoint(dragBefore);dragBefore=null;persist();refresh();}});
-  gizmo.addEventListener('objectChange',()=>{if(syncing)return;const p=selectedPoint();if(!p)return;p['Local position']=fromView(proxy.position);if(state.tab==='spawns')p['Local rotation']=quatToUnity(proxy.quaternion);refreshFields();renderZones();updateTrailers();invalidate();});
+  gizmo.addEventListener('objectChange',()=>{if(syncing)return;const p=selectedPoint();if(!p)return;p['Local position']=fromView(proxy.position);if(state.tab!=='deliveries')p['Local rotation']=quatToUnity(proxy.quaternion);refreshFields();renderZones();updateTrailers();invalidate();});
   terrainRoot=new THREE.Group();zoneRoot=new THREE.Group();trailerRoot=new THREE.Group();lootRoot=new THREE.Group();scene.add(terrainRoot,zoneRoot,trailerRoot,lootRoot);
   grid=new THREE.GridHelper(1500,300,0x728178,0x56645d);grid.material.transparent=true;grid.material.opacity=.22;scene.add(grid);const axes=new THREE.AxesHelper(6);axes.position.set(0,.08,0);scene.add(axes);
   const resize=()=>{const el=$('viewport');renderer.setSize(el.clientWidth,el.clientHeight);camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();invalidate();};new ResizeObserver(resize).observe($('viewport'));resize();
@@ -111,24 +122,28 @@ function initScene(){
 function pointerAt(e){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);raycaster.setFromCamera(pointer,camera);}
 function handleViewportClick(e){
   if(!state.ready)return;pointerAt(e);
-  if(state.placing){const hit=raycaster.intersectObjects(solidMeshes,false)[0];if(!hit){toast('Click a monument or terrain surface.');return;}if(!selectedPoint()){addPoint(fromView(hit.point));setPlacing(false);return;}edit(()=>{const p=fromView(hit.point);p.y=round(p.y+(state.tab==='spawns'?activeGroundOffset():0));selectedPoint()['Local position']=p;});setPlacing(false);return;}
+  if(state.placing){const hit=raycaster.intersectObjects(solidMeshes,false)[0];if(!hit){toast('Click a monument or terrain surface.');return;}if(!selectedPoint()){addPoint(fromView(hit.point));setPlacing(false);return;}edit(()=>{const p=fromView(hit.point);p.y=round(p.y+(state.tab!=='deliveries'?activeGroundOffset():0));selectedPoint()['Local position']=p;});setPlacing(false);return;}
   const hit=raycaster.intersectObjects([zoneRoot,trailerRoot],true).find(h=>h.object.userData.pointIndex!==undefined);if(hit){state.tab=hit.object.userData.tab;state.index=hit.object.userData.pointIndex;refresh();persist();}else{state.index=-1;refresh();persist();}
 }
 function setPlacing(value){state.placing=value;document.body.classList.toggle('placing',value);$('tool-place').classList.toggle('active',value);$('placement-hint').textContent=value?'Click a surface to place the selected point · Esc to cancel':(navigation==='fly'?'Mouse drag look · WASD fly · Q/E down/up · Shift faster':'Drag to orbit · Right-drag to pan · Scroll to zoom');if(gizmo)gizmo.enabled=!value&&!fly?.looking;}
 function setMode(mode){state.mode=mode;gizmo.setMode(mode);$('tool-move').classList.toggle('active',mode==='translate');$('tool-rotate').classList.toggle('active',mode==='rotate');setPlacing(false);syncProxy();invalidate();}
 function updateSnap(){const enabled=$('snap-enabled').checked||fineAdjust;gizmo?.setTranslationSnap(enabled?(fineAdjust?.01:Number($('snap-step').value)):null);gizmo?.setRotationSnap(enabled?(fineAdjust?Math.PI/180:Math.PI/12):null);}
-function syncProxy(){if(!gizmo)return;syncing=true;const p=selectedPoint();if(p){proxy.position.set(...toView(p['Local position']));proxy.quaternion.copy(quatFromUnity(p['Local rotation']));gizmo.attach(proxy);gizmo.enabled=!state.placing&&!fly?.looking;gizmo.visible=true;if(state.tab==='deliveries'&&state.mode==='rotate'){state.mode='translate';gizmo.setMode('translate');$('tool-move').classList.add('active');$('tool-rotate').classList.remove('active');}}else gizmo.detach();$('tool-rotate').disabled=state.tab!=='spawns'||!p;syncing=false;}
+function syncProxy(){if(!gizmo)return;syncing=true;const p=selectedPoint();if(p){proxy.position.set(...toView(p['Local position']));proxy.quaternion.copy(quatFromUnity(p['Local rotation']));gizmo.attach(proxy);gizmo.enabled=!state.placing&&!fly?.looking;gizmo.visible=true;if(state.tab==='deliveries'&&state.mode==='rotate'){state.mode='translate';gizmo.setMode('translate');$('tool-move').classList.add('active');$('tool-rotate').classList.remove('active');}}else gizmo.detach();$('tool-rotate').disabled=state.tab==='deliveries'||!p;syncing=false;}
 function renderZones(){
   if(!zoneRoot)return;clearGroup(zoneRoot);
-  for(const tab of ['deliveries','spawns'])points(state.config,state.monument,tab).forEach((p,i)=>{
-    const selected=state.tab===tab&&state.index===i,color=tab==='spawns'?0xefb477:0xc9e38c;
+  for(const tab of ['deliveries','trucks','spawns'])points(state.config,state.monument,tab).forEach((p,i)=>{
+    const selected=state.tab===tab&&state.index===i,color=tab==='trucks'?0x60c8ff:tab==='spawns'?0xefb477:0xc9e38c;
     const group=new THREE.Group();group.position.set(...toView(p['Local position']));group.quaternion.copy(quatFromUnity(p['Local rotation']));
     if(tab==='deliveries'){
       const sphere=own(new THREE.Mesh(new THREE.SphereGeometry(p.Radius,32,20),new THREE.MeshBasicMaterial({color,transparent:true,opacity:selected?.13:.085,depthWrite:false,side:THREE.DoubleSide})));sphere.userData.pointIndex=i;sphere.userData.tab=tab;group.add(sphere);
       for(const axis of ['x','y','z']){const ring=own(new THREE.Mesh(new THREE.TorusGeometry(p.Radius,Math.max(.025,p.Radius*.003),4,80),new THREE.MeshBasicMaterial({color,transparent:true,opacity:selected?.95:.65,depthWrite:false})));if(axis==='x')ring.rotation.y=Math.PI/2;if(axis==='y')ring.rotation.x=Math.PI/2;group.add(ring);}
     }
     const pin=own(new THREE.Mesh(new THREE.OctahedronGeometry(selected?.42:.28),new THREE.MeshBasicMaterial({color,depthTest:false})));pin.userData.pointIndex=i;pin.userData.tab=tab;pin.renderOrder=10;group.add(pin);
-    if(tab==='spawns'){const arrow=new THREE.ArrowHelper(new THREE.Vector3(0,0,-1),new THREE.Vector3(0,.1,0),3,color,.7,.4);group.add(arrow);}
+    if(tab==='trucks'){
+      const box=own(new THREE.Mesh(new THREE.BoxGeometry(3,3.2,9.1),new THREE.MeshBasicMaterial({color,transparent:true,opacity:selected?.32:.19,depthWrite:false})));
+      box.position.set(0,1.2,2);Object.assign(box.userData,{pointIndex:i,tab});group.add(box);
+    }
+    if(tab!=='deliveries'){const arrow=new THREE.ArrowHelper(new THREE.Vector3(0,0,-1),new THREE.Vector3(0,.1,0),3,color,.7,.4);group.add(arrow);}
     zoneRoot.add(group);
   });invalidate();
 }
@@ -163,9 +178,9 @@ async function selectMonument(m){
 function frameMonument(){if(!modelRoot)return;const b=new THREE.Box3().setFromObject(modelRoot),size=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3());center.y=Math.max(0,center.y*.5);frame(center,Math.max(size.x,size.z,size.y,20)*.8);}
 function frame(center,distance){orbit.target.copy(center);if(state.top){camera.position.set(center.x,center.y+distance*1.6,center.z+.01);camera.up.set(0,0,-1);}else{camera.up.set(0,1,0);camera.position.copy(center).add(new THREE.Vector3(distance*.8,distance*.65,distance*.9));}camera.lookAt(center);fly?.sync();if(orbit.enabled)orbit.update();invalidate();}
 function frameSelection(){const p=selectedPoint();if(p)frame(new THREE.Vector3(...toView(p['Local position'])),state.tab==='deliveries'?Math.max(15,p.Radius*2.3):20);}
-function activeGroundOffset(){const chosen=$('preview-model').value;return state.trailers.find(t=>t.id===(chosen==='both'?'euro':chosen))?.groundOffset??0;}
+function activeGroundOffset(){if(state.tab==='trucks')return .4;const chosen=$('preview-model').value;return state.trailers.find(t=>t.id===(chosen==='both'?'euro':chosen))?.groundOffset??0;}
 function surfaceY(p){if(!state.ready)return null;const ray=new THREE.Raycaster(new THREE.Vector3(p.x,p.y+.5,-p.z),new THREE.Vector3(0,-1,0),0,5000);let hits=ray.intersectObjects(solidMeshes.filter(m=>m.parent!==terrainRoot||terrainRoot.visible),false);if(!hits.length){ray.ray.origin.y=5000;hits=ray.intersectObjects(solidMeshes,false);}return hits[0]?.point.y??sampleTerrain(nativeTerrain,p.x,p.z);}
-function addPoint(position){if(!state.monument||!state.ready)return;const pos=position??{x:0,y:sampleTerrain(nativeTerrain,0,0)??0,z:0};if(state.tab==='spawns')pos.y+=activeGroundOffset();edit(()=>{const cfg=settings(state.config,state.monument,true),key=arrayKey(state.tab);cfg[key]??=[];cfg[key].push(newPoint(state.tab,pos));state.index=cfg[key].length-1;});if(!position){setPlacing(true);toast('Click a surface to place the new '+(state.tab==='spawns'?'spawn.':'delivery zone.'));}}
+function addPoint(position){if(!state.monument||!state.ready)return;const pos=position??{x:0,y:sampleTerrain(nativeTerrain,0,0)??0,z:0};if(state.tab!=='deliveries')pos.y+=activeGroundOffset();edit(()=>{const cfg=settings(state.config,state.monument,true),key=arrayKey(state.tab);cfg[key]??=[];cfg[key].push(newPoint(state.tab,pos));state.index=cfg[key].length-1;});if(!position){setPlacing(true);toast('Click a surface to place the new '+(state.tab!=='deliveries'?'spawn.':'delivery zone.'));}}
 function deletePoint(){if(!selectedPoint())return;edit(()=>{points(state.config,state.monument,state.tab).splice(state.index,1);state.index--;});}
 function duplicatePoint(){const p=selectedPoint();if(!p)return;edit(()=>{const copy=clone(p);copy['Local position'].x=round(copy['Local position'].x+2);const list=points(state.config,state.monument,state.tab);list.push(copy);state.index=list.length-1;});toast('Point duplicated 2 metres along local X.');}
 function boundsMesh(center,size,color,filled=false){const g=new THREE.BoxGeometry(size.x,size.y,size.z);const result=filled?new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.11,depthWrite:false})):new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color,transparent:true,opacity:.9}));if(!filled)g.dispose();result.position.set(...toView(center));return own(result);}
@@ -206,6 +221,11 @@ function updateLootStatus(spawns,shown){
 function wireUI(){
   on('show-loot','change',()=>{lootRoot.visible=$('show-loot').checked;invalidate();});
   on('search','input',renderLibrary);on('category','change',renderLibrary);
+  for(const [id,key] of Object.entries(truckFields))on('truck-'+id,'change',({target})=>{
+    const value=target.type==='checkbox'?target.checked:id==='amount'?Math.max(0,Math.floor(Number(target.value))):target.value.trim();
+    edit(()=>state.config['Event trucks']={...truckDefaults,...state.config['Event trucks'],[key]:value});
+  });
+  on('tab-trucks','click',()=>{state.tab='trucks';state.index=points(state.config,state.monument,'trucks').length?0:-1;setPlacing(false);refresh();persist();});
   on('tab-spawns','click',()=>{state.tab='spawns';state.index=points(state.config,state.monument,'spawns').length?0:-1;refresh();persist();});
   on('tab-deliveries','click',()=>{state.tab='deliveries';state.index=points(state.config,state.monument,'deliveries').length?0:-1;refresh();persist();});
   on('tool-move','click',()=>setMode('translate'));on('tool-rotate','click',()=>setMode('rotate'));on('tool-place','click',()=>{if(!selectedPoint()){addPoint();return;}setPlacing(!state.placing);});on('snap-enabled','change',updateSnap);on('snap-step','change',updateSnap);
@@ -213,7 +233,7 @@ function wireUI(){
   for(const kind of ['pos','rot'])for(const axis of ['x','y','z'])on(`${kind}-${axis}`,'input',()=>{const input=$(`${kind}-${axis}`),value=Number(input.value),key=kind==='pos'?'Local position':'Local rotation';if(!selectedPoint()||input.value===''||!Number.isFinite(value)||selectedPoint()[key][axis]===value)return;edit(()=>{selectedPoint()[key]=vector({...selectedPoint()[key],[axis]:value});});});
   const radiusEdit=()=>{const n=Number($('radius').value);if(!selectedPoint()||!Number.isFinite(n)||n<=0||n>1000){toast('Choose a radius between 0.1 and 1000 metres.');refreshFields();return;}edit(()=>selectedPoint().Radius=round(n));};
   on('radius','input',()=>{const n=Number($('radius').value);if(selectedPoint()&&Number.isFinite(n)&&n>=.1&&n<=1000&&n!==selectedPoint().Radius)radiusEdit();});on('radius-slider','input',()=>{$('radius').value=$('radius-slider').value;});on('radius-slider','change',radiusEdit);
-  on('drop-surface','click',()=>{const p=selectedPoint();if(!p)return;const y=surfaceY(p['Local position']);if(y==null){toast('No surface found below this point. Use Place to pick one.');return;}edit(()=>p['Local position'].y=round(y+(state.tab==='spawns'?activeGroundOffset():0)));});
+  on('drop-surface','click',()=>{const p=selectedPoint();if(!p)return;const y=surfaceY(p['Local position']);if(y==null){toast('No surface found below this point. Use Place to pick one.');return;}edit(()=>p['Local position'].y=round(y+(state.tab!=='deliveries'?activeGroundOffset():0)));});
   on('preview-model','change',updateTrailers);on('show-bounds','change',updateTrailers);on('show-colliders','change',updateTrailers);
   on('show-grid','change',()=>{grid.visible=$('show-grid').checked;invalidate();});on('show-terrain','change',()=>{terrainRoot.visible=$('show-terrain').checked;invalidate();});
   on('frame-monument','click',frameMonument);on('frame-selection','click',frameSelection);
@@ -230,13 +250,13 @@ function wireUI(){
   document.addEventListener('keydown',e=>{if(e.key==='Control'){fineAdjust=true;updateSnap();}});
   document.addEventListener('keyup',e=>{if(e.key==='Control'){fineAdjust=false;updateSnap();}});
   window.addEventListener('blur',()=>{fineAdjust=false;updateSnap();});
-  document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||document.querySelector('dialog[open]'))return;const key=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&key==='z'){e.preventDefault();restoreHistory(e.shiftKey?'redo':'undo');}else if((e.ctrlKey||e.metaKey)&&key==='y'){e.preventDefault();restoreHistory('redo');}else if((e.ctrlKey||e.metaKey)&&key==='d'){e.preventDefault();duplicatePoint();}else if((e.ctrlKey||e.metaKey)&&key==='s'){e.preventDefault();saveConfig();}else if(key==='1')setMode('translate');else if(key==='2'&&state.tab==='spawns')setMode('rotate');else if(key==='p')$('tool-place').click();else if(key==='f')frameSelection();else if(key==='home'){e.preventDefault();frameMonument();}else if(key==='escape')setPlacing(false);else if(key==='delete')deletePoint();else if(key==='/'){e.preventDefault();$('search').focus();}else if(key==='?')$('guide-dialog').showModal();});
+  document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||document.querySelector('dialog[open]'))return;const key=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&key==='z'){e.preventDefault();restoreHistory(e.shiftKey?'redo':'undo');}else if((e.ctrlKey||e.metaKey)&&key==='y'){e.preventDefault();restoreHistory('redo');}else if((e.ctrlKey||e.metaKey)&&key==='d'){e.preventDefault();duplicatePoint();}else if((e.ctrlKey||e.metaKey)&&key==='s'){e.preventDefault();saveConfig();}else if(key==='1')setMode('translate');else if(key==='2'&&state.tab!=='deliveries')setMode('rotate');else if(key==='p')$('tool-place').click();else if(key==='f')frameSelection();else if(key==='home'){e.preventDefault();frameMonument();}else if(key==='escape')setPlacing(false);else if(key==='delete')deletePoint();else if(key==='/'){e.preventDefault();$('search').focus();}else if(key==='?')$('guide-dialog').showModal();});
 }
 async function start(){
   if(location.protocol==='file:')throw new Error('Open Zone Workshop.exe to launch the editor. Browsers need a local server to load 3D models.');
   const get=path=>fetch(path).then(r=>{if(!r.ok)throw new Error('Missing file: '+path);return r.json();});
   const [catalog,starter,trailers,loot]=await Promise.all([get('data/catalog.json'),get('data/starter-config.json'),get('data/trailers.json'),get('data/loot-spawns.json')]);lootData=validateLootData(loot);state.catalog=catalog.monuments;state.trailers=trailers;state.config=validateConfig(starter);
-  let saved=null;try{saved=JSON.parse(localStorage.getItem(STORAGE));if(saved?.config){state.config=validateConfig(saved.config);state.tab=saved.tab==='deliveries'?'deliveries':'spawns';state.documentName=saved.documentName??'TruckerEvent.json';}}catch{toast('Could not restore browser autosave. Starting with the bundled config.');}
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(STORAGE));if(saved?.config){state.config=validateConfig(saved.config);state.tab=saved.tab==='trucks'?'trucks':saved.tab==='deliveries'?'deliveries':'spawns';state.documentName=saved.documentName??'TruckerEvent.json';}}catch{toast('Could not restore browser autosave. Starting with the bundled config.');}
   const categories=[...new Set(state.catalog.map(m=>m.category))].sort();for(const c of categories){const option=document.createElement('option');option.value=c;option.textContent=c;$('category').append(option);}
   initScene();wireUI();
   await Promise.all(state.trailers.map(async t=>{try{trailerCache.set(t.id,(await loader.loadAsync(t.model??t.file)).scene);}catch(e){console.error(e);toast(t.name+' preview could not load.');}}));
