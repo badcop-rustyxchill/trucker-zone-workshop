@@ -1,0 +1,184 @@
+[
+  {
+    "id": "semi",
+    "name": "Semi truck \u00b7 green",
+    "bounds": {
+      "Center": {
+        "x": 0.0,
+        "y": 1.20000017,
+        "z": -2.0
+      },
+      "Size": {
+        "x": 3.0,
+        "y": 3.2,
+        "z": 9.1
+      }
+    },
+    "sourceFile": "SemiTruck_Green.json",
+    "groundOffset": 0.39999983000000006,
+    "visualBoundsThree": [
+      [
+        -1.5,
+        -0.39999983000000006,
+        -2.55
+      ],
+      [
+        1.5,
+        2.80000017,
+        6.55
+      ]
+    ],
+    "wheels": [
+      {
+        "position": {
+          "x": -1.30000007,
+          "y": -0.180000022,
+          "z": 1.55999982
+        },
+        "radius": 0.42,
+        "steering": true
+      },
+      {
+        "position": {
+          "x": 1.30000007,
+          "y": -0.180000022,
+          "z": 1.55999982
+        },
+        "radius": 0.42,
+        "steering": true
+      },
+      {
+        "position": {
+          "x": -1.50000012,
+          "y": -0.180000022,
+          "z": -5.400001
+        },
+        "radius": 0.42,
+        "steering": false
+      },
+      {
+        "position": {
+          "x": 1.50000012,
+          "y": -0.180000022,
+          "z": -5.400001
+        },
+        "radius": 0.42,
+        "steering": false
+      },
+      {
+        "position": {
+          "x": -1.50000012,
+          "y": -0.180000022,
+          "z": -4.29999971
+        },
+        "radius": 0.42,
+        "steering": false
+      },
+      {
+        "position": {
+          "x": 1.50000012,
+          "y": -0.180000022,
+          "z": -4.29999971
+        },
+        "radius": 0.42,
+        "steering": false
+      }
+    ],
+    "towAnchor": {
+      "x": 0.0,
+      "y": 0.539999664,
+      "z": -5.39999962
+    },
+    "colliders": [
+      {
+        "Size": {
+          "x": 2.39999986,
+          "y": 0.1399999,
+          "z": 3.2099998
+        },
+        "Center": {
+          "x": 0.0,
+          "y": 0.100000106,
+          "z": -4.65000153
+        },
+        "RequireVehicleMounted": false,
+        "RequireEngineOff": false,
+        "ExcludeLayers": -2147479040
+      }
+    ]
+  },
+  {
+    "id": "euro",
+    "name": "Euro truck \u00b7 black",
+    "bounds": {
+      "Center": {
+        "x": 0,
+        "y": 1.3000001,
+        "z": -1.8000002
+      },
+      "Size": {
+        "x": 2.5999997,
+        "y": 4.2,
+        "z": 7.2
+      }
+    },
+    "sourceFile": "EuroTruck_Black.json",
+    "groundOffset": 0.7999999,
+    "visualBoundsThree": [
+      [
+        -1.29999985,
+        -0.7999999,
+        -1.7999998000000001
+      ],
+      [
+        1.29999985,
+        3.4000001,
+        5.4000002
+      ]
+    ],
+    "wheels": [
+      {
+        "position": {
+          "x": -1.1199999,
+          "y": -0.16400003,
+          "z": 0.12999988
+        },
+        "radius": 0.5,
+        "steering": true
+      },
+      {
+        "position": {
+          "x": 1.12,
+          "y": -0.16400003,
+          "z": 0.12999988
+        },
+        "radius": 0.5,
+        "steering": true
+      },
+      {
+        "position": {
+          "x": -1.1199999,
+          "y": -0.16400003,
+          "z": -3.729999
+        },
+        "radius": 0.5,
+        "steering": false
+      },
+      {
+        "position": {
+          "x": 1.12,
+          "y": -0.16400003,
+          "z": -3.729999
+        },
+        "radius": 0.5,
+        "steering": false
+      }
+    ],
+    "towAnchor": {
+      "x": 0,
+      "y": 0.38,
+      "z": -3.1899986
+    },
+    "colliders": []
+  }
+]

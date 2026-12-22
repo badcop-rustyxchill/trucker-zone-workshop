@@ -4,14 +4,15 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {greyPreview} from './grey-preview.js';
+import {buildTruckPreview} from './truck-preview.js';
 import {FlyControls} from './fly-controls.js';
 import {terrainColour,terrainMaterial} from './terrain-material.js';
 import {validateLootData,findLootConflicts} from './loot-spawns.js';
-import {clone,round,vector,toView,fromView,arrayKey,settingsKey,settings,points,validateConfig,exportConfig,newPoint,sampleTerrain} from './core.js?trucks';
+import {clone,round,vector,toView,fromView,arrayKey,settingsKey,settings,points,validateConfig,exportConfig,newPoint,sampleTerrain} from './core.js?truck-previews';
 
 const $ = id => document.getElementById(id);
 const STORAGE='trucker-zone-workshop-v1';
-const state={catalog:[],trailers:[],config:null,monument:null,tab:'spawns',index:-1,placing:false,mode:'translate',top:false,ready:false,undo:[],redo:[],documentName:'TruckerEvent.json'};
+const state={catalog:[],trailers:[],trucks:[],config:null,monument:null,tab:'spawns',index:-1,placing:false,mode:'translate',top:false,ready:false,undo:[],redo:[],documentName:'TruckerEvent.json'};
 let renderer,scene,camera,orbit,gizmo,proxy,modelRoot,terrainRoot,zoneRoot,trailerRoot,grid,fly;
 let fineAdjust=false;
 let navigation='fly',lastHover=0,lootRoot,lootData={monuments:{}};
@@ -52,18 +53,22 @@ function renderLibrary(){
     const icon=document.createElement('span');icon.className='monument-icon';icon.textContent=m.category==='Cave'?'◇':m.isSafeZone?'⌂':'▱';
     const text=document.createElement('span'),name=document.createElement('span'),cat=document.createElement('span');name.className='monument-name';name.textContent=m.name;cat.className='monument-category';cat.textContent=m.category;text.append(name,cat);button.append(icon,text);
     const counts=document.createElement('span');counts.className='monument-counts';
-    for(const [tab,label] of [['spawns','Trailer spawns'],['deliveries','Delivery zones']]){const n=points(state.config,m,tab).length,count=document.createElement('span');count.className='count-'+tab;count.textContent=n;count.title=`${n} ${label.toLowerCase()}`;count.setAttribute('aria-label',count.title);counts.append(count);}button.append(counts);
+    for(const [tab,label] of [['spawns','Trailer spawns'],['trucks','Truck spawns'],['deliveries','Delivery zones']]){const n=points(state.config,m,tab).length,count=document.createElement('span');count.className='count-'+tab;count.textContent=n;count.title=`${n} ${label.toLowerCase()}`;count.setAttribute('aria-label',count.title);counts.append(count);}button.append(counts);
     button.addEventListener('click',()=>selectMonument(m));list.append(button);
   }
   if(!visible.length){const empty=document.createElement('div');empty.className='no-results';empty.textContent='No matching monuments. Try a different name or category.';list.append(empty);}
 }
-const truckDefaults={Enabled:false,Prefab:'assets/custom/SemiTruck_Green.prefab',FuelMode:'Own',StartingFuel:100,RemoveEventLocks:true};
-const truckFields={enabled:'Enabled',path:'Prefab',mode:'FuelMode',amount:'StartingFuel',locks:'RemoveEventLocks'};
+const truckDefaults={Enabled:false,FuelMode:'Own',StartingFuel:100,RemoveEventLocks:true};
+const defaultTruckPrefabs=['assets/custom/SemiTruck_Green.prefab','assets/custom/EuroTruck_Black.prefab'];
+const truckFields={enabled:'Enabled',mode:'FuelMode',amount:'StartingFuel',locks:'RemoveEventLocks'};
 function refresh(){
   if(!state.monument)return;
   const list=points(state.config,state.monument,state.tab);state.index=Math.min(state.index,list.length-1);
   const options={...truckDefaults,...state.config['Event trucks']};
   $('truck-settings').hidden=state.tab!=='trucks';
+  $('truck-preview-section').hidden=state.tab!=='trucks';
+  $('preview-section').hidden=state.tab==='trucks';
+  if(document.activeElement!==$('truck-paths')) $('truck-paths').value=(state.config['Truck prefabs']??defaultTruckPrefabs).join('\n');
   $('tab-trucks').classList.toggle('active',state.tab==='trucks');
   $('truck-count').textContent=points(state.config,state.monument,'trucks').length;
   $('truck-amount-row').hidden=options.FuelMode!=='Fixed';
@@ -78,7 +83,7 @@ function refresh(){
   list.forEach((p,i)=>{const b=document.createElement('button');b.className=`point-row ${state.tab==='deliveries'?'delivery ':''}${i===state.index?'selected':''}`;const num=document.createElement('span');num.className='point-index';num.textContent=String(i+1).padStart(2,'0');const title=document.createElement('span');title.textContent=state.tab==='trucks'?'Truck spawn':state.tab!=='deliveries'?'Trailer spawn':'Drop-off zone';const pos=document.createElement('span');pos.className='point-pos';pos.textContent=state.tab!=='deliveries'?`${p['Local rotation'].y.toFixed(0)}°`:`r ${p.Radius.toFixed(1)} m`;b.append(num,title,pos);b.addEventListener('click',()=>{state.index=i;setPlacing(false);refresh();persist();});target.append(b);});
   const p=selectedPoint();$('point-inspector').hidden=!p;$('inspector-empty').hidden=!!p;$('rotation-fields').hidden=state.tab==='deliveries';$('radius-fields').hidden=state.tab!=='deliveries';
   $('selected-title').textContent=`${state.tab==='trucks'?'Truck':state.tab!=='deliveries'?'Spawn':'Delivery zone'} ${String(state.index+1).padStart(2,'0')}`;
-  if(!p){$('inspector-empty').querySelector('strong').textContent=list.length?'No selection':(state.tab==='trucks'?'No truck spawns':state.tab!=='deliveries'?'No trailer spawns':'No delivery zones');$('inspector-empty').querySelector('p').textContent=list.length?'Click a trailer or zone, or choose one from the list to edit.':'Add a point, then use Place to position it.';}
+  if(!p){$('inspector-empty').querySelector('strong').textContent=list.length?'No selection':(state.tab==='trucks'?'No truck spawns':state.tab!=='deliveries'?'No trailer spawns':'No delivery zones');$('inspector-empty').querySelector('p').textContent=list.length?'Click a truck, trailer or zone, or choose one from the list to edit.':'Add a point, then use Place to position it.';}
   refreshFields();
   const cfg=settings(state.config,state.monument);$('monument-enabled').checked=cfg?.Enabled??false;$('display-name').value=cfg?.['Display name']??'';$('allowed-types').value=(cfg?.['Allowed delivery types']??[]).join(', ');
   $('undo').disabled=!state.undo.length;$('redo').disabled=!state.redo.length;
@@ -139,10 +144,6 @@ function renderZones(){
       for(const axis of ['x','y','z']){const ring=own(new THREE.Mesh(new THREE.TorusGeometry(p.Radius,Math.max(.025,p.Radius*.003),4,80),new THREE.MeshBasicMaterial({color,transparent:true,opacity:selected?.95:.65,depthWrite:false})));if(axis==='x')ring.rotation.y=Math.PI/2;if(axis==='y')ring.rotation.x=Math.PI/2;group.add(ring);}
     }
     const pin=own(new THREE.Mesh(new THREE.OctahedronGeometry(selected?.42:.28),new THREE.MeshBasicMaterial({color,depthTest:false})));pin.userData.pointIndex=i;pin.userData.tab=tab;pin.renderOrder=10;group.add(pin);
-    if(tab==='trucks'){
-      const box=own(new THREE.Mesh(new THREE.BoxGeometry(3,3.2,9.1),new THREE.MeshBasicMaterial({color,transparent:true,opacity:selected?.32:.19,depthWrite:false})));
-      box.position.set(0,1.2,2);Object.assign(box.userData,{pointIndex:i,tab});group.add(box);
-    }
     if(tab!=='deliveries'){const arrow=new THREE.ArrowHelper(new THREE.Vector3(0,0,-1),new THREE.Vector3(0,.1,0),3,color,.7,.4);group.add(arrow);}
     zoneRoot.add(group);
   });invalidate();
@@ -178,12 +179,46 @@ async function selectMonument(m){
 function frameMonument(){if(!modelRoot)return;const b=new THREE.Box3().setFromObject(modelRoot),size=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3());center.y=Math.max(0,center.y*.5);frame(center,Math.max(size.x,size.z,size.y,20)*.8);}
 function frame(center,distance){orbit.target.copy(center);if(state.top){camera.position.set(center.x,center.y+distance*1.6,center.z+.01);camera.up.set(0,0,-1);}else{camera.up.set(0,1,0);camera.position.copy(center).add(new THREE.Vector3(distance*.8,distance*.65,distance*.9));}camera.lookAt(center);fly?.sync();if(orbit.enabled)orbit.update();invalidate();}
 function frameSelection(){const p=selectedPoint();if(p)frame(new THREE.Vector3(...toView(p['Local position'])),state.tab==='deliveries'?Math.max(15,p.Radius*2.3):20);}
-function activeGroundOffset(){if(state.tab==='trucks')return .4;const chosen=$('preview-model').value;return state.trailers.find(t=>t.id===(chosen==='both'?'euro':chosen))?.groundOffset??0;}
+function activeGroundOffset(){if(state.tab==='trucks')return Math.max(...shownTrucks().map(t=>t.groundOffset),0);const chosen=$('preview-model').value;return state.trailers.find(t=>t.id===(chosen==='both'?'euro':chosen))?.groundOffset??0;}
 function surfaceY(p){if(!state.ready)return null;const ray=new THREE.Raycaster(new THREE.Vector3(p.x,p.y+.5,-p.z),new THREE.Vector3(0,-1,0),0,5000);let hits=ray.intersectObjects(solidMeshes.filter(m=>m.parent!==terrainRoot||terrainRoot.visible),false);if(!hits.length){ray.ray.origin.y=5000;hits=ray.intersectObjects(solidMeshes,false);}return hits[0]?.point.y??sampleTerrain(nativeTerrain,p.x,p.z);}
 function addPoint(position){if(!state.monument||!state.ready)return;const pos=position??{x:0,y:sampleTerrain(nativeTerrain,0,0)??0,z:0};if(state.tab!=='deliveries')pos.y+=activeGroundOffset();edit(()=>{const cfg=settings(state.config,state.monument,true),key=arrayKey(state.tab);cfg[key]??=[];cfg[key].push(newPoint(state.tab,pos));state.index=cfg[key].length-1;});if(!position){setPlacing(true);toast('Click a surface to place the new '+(state.tab!=='deliveries'?'spawn.':'delivery zone.'));}}
 function deletePoint(){if(!selectedPoint())return;edit(()=>{points(state.config,state.monument,state.tab).splice(state.index,1);state.index--;});}
 function duplicatePoint(){const p=selectedPoint();if(!p)return;edit(()=>{const copy=clone(p);copy['Local position'].x=round(copy['Local position'].x+2);const list=points(state.config,state.monument,state.tab);list.push(copy);state.index=list.length-1;});toast('Point duplicated 2 metres along local X.');}
 function boundsMesh(center,size,color,filled=false){const g=new THREE.BoxGeometry(size.x,size.y,size.z);const result=filled?new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.11,depthWrite:false})):new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color,transparent:true,opacity:.9}));if(!filled)g.dispose();result.position.set(...toView(center));return own(result);}
+function shownTrucks(){
+  const choice=$('truck-preview-model').value;
+  return state.trucks.filter(t=>choice==='both'||t.id===choice);
+}
+function updateTrucks(){
+  const choice=$('truck-preview-model').value,shown=shownTrucks();
+  points(state.config,state.monument,'trucks').forEach((p,index)=>{
+    const selected=state.tab==='trucks'&&state.index===index;
+    for(const design of shown){
+      const group=new THREE.Group();
+      group.position.set(...toView(p['Local position']));
+      group.quaternion.copy(quatFromUnity(p['Local rotation']));
+      const mesh=trailerCache.get('truck-'+design.id).clone(true);
+      mesh.traverse(o=>{
+        if(!o.isMesh)return;
+        Object.assign(o.userData,{pointIndex:index,tab:'trucks'});
+        if(choice==='both'){
+          o.material=o.material.clone();
+          o.material.transparent=true;
+          o.material.opacity=design.id==='semi'?.60:.45;
+          o.material.depthWrite=false;
+          o.userData.ownedMaterial=true;
+        }
+      });
+      group.add(mesh);
+      if(selected&&$('show-truck-bounds').checked)group.add(boundsMesh(design.bounds.Center,design.bounds.Size,0x60c8ff));
+      trailerRoot.add(group);
+    }
+  });
+  $('truck-dimensions').textContent=shown.map(t=>{
+    const d=t.bounds.Size,c=t.bounds.Center;
+    return `${t.name}  ${d.x.toFixed(2)} W × ${d.y.toFixed(2)} H × ${d.z.toFixed(2)} L | Bounds centre ${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}`;
+  }).join(' / ');
+}
 function updateTrailers(){
   if(!trailerRoot)return;clearGroup(trailerRoot);
   const choice=$('preview-model').value,shown=state.trailers.filter(t=>choice==='both'||t.id===choice);
@@ -199,6 +234,7 @@ function updateTrailers(){
     }
   });
   $('trailer-dimensions').textContent=shown.map(t=>{const b=t.visualBoundsThree,d=b?b[1].map((v,i)=>v-b[0][i]):[t.bounds.Size.x,t.bounds.Size.y,t.bounds.Size.z];return `${t.id==='semi'?'SEMI':'EURO'} MODEL  ${d[0].toFixed(2)} W × ${d[1].toFixed(2)} H × ${d[2].toFixed(2)} L`;}).join(' / ');
+  updateTrucks();
   updateLootStatus(spawns,shown);invalidate();
 }
 function renderLootSpawns(){
@@ -213,9 +249,12 @@ function renderLootSpawns(){
 function updateLootStatus(spawns,shown){
   const entry=activeLoot(),exact=entry?.status==='bundled-server-prefab',markers=entry?.markers??[];
   $('loot-source').textContent=exact?`${markers.length} built-in loot spawn areas`:'Loot spawn data unavailable';
-  const conflicts=exact?findLootConflicts(spawns,shown,markers):[],text=$('loot-conflicts');
+  const conflicts=exact?[
+    ...findLootConflicts(spawns,shown,markers).map(c=>({...c,label:'Trailer'})),
+    ...findLootConflicts(points(state.config,state.monument,'trucks'),shownTrucks(),markers).map(c=>({...c,label:'Truck'}))
+  ]:[],text=$('loot-conflicts');
   text.classList.toggle('has-conflicts',conflicts.length>0);
-  text.textContent=conflicts.length?conflicts.slice(0,4).map(c=>`Spawn ${c.index+1}: ${c.marker.kind} ${exact?'spawn area':'reference'} — ${c.marker.name}`).join('\n')+(conflicts.length>4?`\n+${conflicts.length-4} more`:''):(exact?'No trailer envelopes intersect the built-in loot areas.':'Loot spawn data is unavailable for this monument.');
+  text.textContent=conflicts.length?conflicts.slice(0,4).map(c=>`${c.label} ${c.index+1}: ${c.marker.kind} ${exact?'spawn area':'reference'} — ${c.marker.name}`).join('\n')+(conflicts.length>4?`\n+${conflicts.length-4} more`:''):(exact?'No vehicle envelopes intersect the built-in loot areas.':'Loot spawn data is unavailable for this monument.');
 }
 
 function wireUI(){
@@ -225,6 +264,12 @@ function wireUI(){
     const value=target.type==='checkbox'?target.checked:id==='amount'?Math.max(0,Math.floor(Number(target.value))):target.value.trim();
     edit(()=>state.config['Event trucks']={...truckDefaults,...state.config['Event trucks'],[key]:value});
   });
+  on('truck-paths','change',({target})=>{
+    const paths=[...new Set(target.value.split(/\r?\n/).map(p=>p.trim()).filter(Boolean))];
+    edit(()=>{state.config['Truck prefabs']=paths;});
+  });
+  on('truck-preview-model','change',updateTrailers);
+  on('show-truck-bounds','change',updateTrailers);
   on('tab-trucks','click',()=>{state.tab='trucks';state.index=points(state.config,state.monument,'trucks').length?0:-1;setPlacing(false);refresh();persist();});
   on('tab-spawns','click',()=>{state.tab='spawns';state.index=points(state.config,state.monument,'spawns').length?0:-1;refresh();persist();});
   on('tab-deliveries','click',()=>{state.tab='deliveries';state.index=points(state.config,state.monument,'deliveries').length?0:-1;refresh();persist();});
@@ -255,10 +300,11 @@ function wireUI(){
 async function start(){
   if(location.protocol==='file:')throw new Error('Open Zone Workshop.exe to launch the editor. Browsers need a local server to load 3D models.');
   const get=path=>fetch(path).then(r=>{if(!r.ok)throw new Error('Missing file: '+path);return r.json();});
-  const [catalog,starter,trailers,loot]=await Promise.all([get('data/catalog.json'),get('data/starter-config.json'),get('data/trailers.json'),get('data/loot-spawns.json')]);lootData=validateLootData(loot);state.catalog=catalog.monuments;state.trailers=trailers;state.config=validateConfig(starter);
+  const [catalog,starter,trailers,loot,trucks]=await Promise.all([get('data/catalog.json'),get('data/starter-config.json'),get('data/trailers.json'),get('data/loot-spawns.json'),get('data/trucks.json')]);state.trucks=trucks;lootData=validateLootData(loot);state.catalog=catalog.monuments;state.trailers=trailers;state.config=validateConfig(starter);
   let saved=null;try{saved=JSON.parse(localStorage.getItem(STORAGE));if(saved?.config){state.config=validateConfig(saved.config);state.tab=saved.tab==='trucks'?'trucks':saved.tab==='deliveries'?'deliveries':'spawns';state.documentName=saved.documentName??'TruckerEvent.json';}}catch{toast('Could not restore browser autosave. Starting with the bundled config.');}
   const categories=[...new Set(state.catalog.map(m=>m.category))].sort();for(const c of categories){const option=document.createElement('option');option.value=c;option.textContent=c;$('category').append(option);}
   initScene();wireUI();
+  for(const truck of state.trucks)trailerCache.set('truck-'+truck.id,buildTruckPreview(truck));
   await Promise.all(state.trailers.map(async t=>{try{trailerCache.set(t.id,(await loader.loadAsync(t.model??t.file)).scene);}catch(e){console.error(e);toast(t.name+' preview could not load.');}}));
   const first=state.catalog.find(m=>m.id===saved?.monument)??state.catalog.find(m=>m.id==='gas_station_1')??state.catalog[0];await selectMonument(first);
   if(saved&&Number.isInteger(saved.index)){state.index=Math.max(-1,Math.min(saved.index,points(state.config,first,state.tab).length-1));refresh();}

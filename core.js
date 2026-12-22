@@ -28,7 +28,15 @@ export function validateConfig(value) {
       }
     }
   }
-  return clone(value);
+  const config=clone(value);
+  // Migrate the single truck path used by the first 1.1.3 editor.
+  const legacy=config['Event trucks']?.Prefab;
+  if(typeof legacy==='string'&&legacy.trim()) {
+    if(!Array.isArray(config['Truck prefabs']))config['Truck prefabs']=[legacy.trim()];
+    delete config['Event trucks'].Prefab;
+  }
+  if(config['Truck prefabs']!==undefined&&(!Array.isArray(config['Truck prefabs'])||config['Truck prefabs'].some(p=>typeof p!=='string')))throw new Error('Truck prefabs must be an array of prefab paths.');
+  return config;
 }
 export function exportConfig(config) {
   const value = validateConfig(config);

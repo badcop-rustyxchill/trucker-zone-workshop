@@ -6,3 +6,5 @@
 .loot-panel{padding:17px 18px;border-top:1px solid var(--line)}.loot-panel .section-head{margin-bottom:10px}.loot-panel label{font-size:10px;color:#76b9e8}.loot-status{font-size:11px;line-height:1.6;white-space:pre-line;margin-top:12px;color:#b3c5cf}.loot-status.has-conflicts{color:#efb477}.legend-dot.loot{background:#76b9e8}.viewport-legend{flex-wrap:wrap;max-width:calc(100% - 35px)}
 
 .loot-instructions{margin-top:12px}.loot-instructions a{color:#c9e38c}.loot-instructions code{overflow-wrap:anywhere;color:#d2dccc}
+
+.count-trucks{color:#60c8ff}.legend-dot.truck{background:#60c8ff}#truck-preview-section{padding:16px 18px;border-top:1px solid var(--line)}#truck-paths{width:100%;box-sizing:border-box;resize:vertical;background:#141b19;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:7px;font:11px var(--mono)}
