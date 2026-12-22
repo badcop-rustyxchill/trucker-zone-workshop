@@ -31,6 +31,12 @@
     </section>
     <aside class="inspector">
       <div class="tabs"><button id="tab-spawns" class="active">Trailers <span id="spawn-count">0</span></button><button id="tab-trucks">Trucks <span id="truck-count"></span></button><button id="tab-deliveries">Deliveries <span id="delivery-count">0</span></button></div>
+      <section id="truck-preview-section" hidden>
+        <div class="section-head"><strong>Truck fit</strong></div>
+        <label class="select-label">Model<select id="truck-preview-model"><option value="semi">Semi truck · green</option><option value="euro">Euro truck · black</option><option value="both">Compare both</option></select></label>
+        <div class="check-row"><label><input id="show-truck-bounds" type="checkbox"> Prefab bounds</label><label><input id="show-truck-colliders" type="checkbox"> Collision boxes</label></div>
+        <div id="truck-dimensions" class="dimension-strip"></div><p id="truck-collider-info" class="fine-print" hidden></p>
+      </section>
       <section id="truck-settings" hidden style="padding:14px;font-size:12px;line-height:1.6">
 <label><input id="truck-enabled" type="checkbox"> Spawn shared trucks at event start</label>
 <label class="select-label">Truck prefabs (one per line)<textarea id="truck-paths" rows="3" spellcheck="false"></textarea></label>
@@ -49,12 +55,6 @@
         <div id="radius-fields" hidden><div class="field-heading">SPHERE RADIUS <small>metres</small></div><div class="radius-input"><input id="radius-slider" type="range" min="0.1" max="60" step="0.1" aria-label="Delivery sphere radius"><input id="radius" type="number" min="0.1" max="1000" step="0.1"></div><div id="sphere-size" class="subtle">Diameter 20 m</div></div>
         <button id="drop-surface" class="full-button">↓ Set on surface</button>
       </section>
-      <section id="truck-preview-section" hidden>
-        <div class="section-head"><strong>Truck fit</strong></div>
-        <label class="select-label">Model<select id="truck-preview-model"><option value="semi">Semi truck · green</option><option value="euro">Euro truck · black</option><option value="both">Compare both</option></select></label>
-        <div class="check-row"><label><input id="show-truck-bounds" type="checkbox"> Prefab bounds</label></div>
-        <div id="truck-dimensions" class="dimension-strip"></div>
-      </section>
       <section id="preview-section">
         <div class="section-head"><strong>Trailer fit</strong></div>
         <label class="select-label">Model<select id="preview-model"><option value="semi">Semi trailer · green</option><option value="euro">Euro trailer · black</option><option value="both">Compare both</option></select></label>
@@ -72,6 +72,6 @@
   <input type="file" id="file-input" accept=".json,application/json" hidden>
   <dialog id="guide-dialog"><button class="dialog-close" aria-label="Close">×</button><h2>Controls</h2><ol><li>Choose a monument on the left.</li><li>Add a spawn point or delivery zone.</li><li>Click <b>Place</b>, then click a surface. Drag the arrows for precise adjustments.</li><li>All spawn previews and delivery spheres remain visible. Select one to edit it; optional envelopes display its prefab bounds.</li><li>Export the configuration when you’re ready.</li></ol><p>Drag with the left mouse button on empty space to look around, or hold the right mouse button for mouse look. Use WASD to fly, Q/E or Space to move down/up, and Shift to move faster. Hold Ctrl for 0.01 m gizmo snapping and 1° rotation snapping. Click empty space to deselect. While looking, the wheel adjusts fly speed. Escape releases the mouse. Orbit controls are available using the Orbit button.</p><p>Positions are relative to the monument origin, in metres.</p><div class="shortcut-grid"><span>Move <kbd>1</kbd></span><span>Rotate <kbd>2</kbd></span><span>Place <kbd>P</kbd></span><span>Focus <kbd>F</kbd></span><span>Undo <kbd>Ctrl Z</kbd></span><span>Duplicate <kbd>Ctrl D</kbd></span></div><p class="fine-print">Changes save in this browser. Import your current config; export JSON to keep a backup.</p><button class="primary dialog-done">Start editing</button></dialog>
   <dialog id="json-dialog"><button class="dialog-close" aria-label="Close">×</button><span class="eyebrow">CONFIGURATION</span><h2 id="json-title">Monument JSON</h2><pre id="json-preview"></pre><div class="dialog-actions"><button id="copy-json-text">Copy JSON</button><button id="export-monument" class="primary">Export monument</button></div></dialog>
-  <script type="module" src="app.js?v=truck-config"></script>
+  <script type="module" src="app.js?v=truck-bounds"></script>
 </body>
 </html>

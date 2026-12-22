@@ -208,10 +208,18 @@ function updateTrucks(){
         }
       });
       group.add(mesh);
-      if(selected&&$('show-truck-bounds').checked)group.add(boundsMesh(design.bounds.Center,design.bounds.Size,0x60c8ff));
+      if(selected){
+        if($('show-truck-bounds').checked)group.add(boundsMesh(design.bounds.Center,design.bounds.Size,0x60c8ff));
+        if($('show-truck-colliders').checked){
+          for(const box of design.colliders??[]) group.add(boundsMesh(box.Center,box.Size,0x9bbfca,true));
+        }
+      }
       trailerRoot.add(group);
     }
   });
+  const colliderInfo=$('truck-collider-info');
+  colliderInfo.hidden=!$('show-truck-colliders').checked;
+  colliderInfo.textContent=shown.map(t=>`${t.name}: ${t.colliders?.length??0} custom collision boxes`).join(' · ');
   $('truck-dimensions').textContent=shown.map(t=>{
     const d=t.visualBoundsThree[1].map((n,i)=>n-t.visualBoundsThree[0][i]),c=t.bounds.Size;
     return `${t.name}  ${d[0].toFixed(2)} W × ${d[1].toFixed(2)} H × ${d[2].toFixed(2)} L (model) | Prefab bounds ${c.x.toFixed(2)} × ${c.y.toFixed(2)} × ${c.z.toFixed(2)}`;
@@ -268,6 +276,7 @@ function wireUI(){
   });
   on('truck-preview-model','change',updateTrailers);
   on('show-truck-bounds','change',updateTrailers);
+  on('show-truck-colliders','change',updateTrailers);
   on('tab-trucks','click',()=>{state.tab='trucks';state.index=points(state.config,state.monument,'trucks').length?0:-1;setPlacing(false);refresh();persist();});
   on('tab-spawns','click',()=>{state.tab='spawns';state.index=points(state.config,state.monument,'spawns').length?0:-1;refresh();persist();});
   on('tab-deliveries','click',()=>{state.tab='deliveries';state.index=points(state.config,state.monument,'deliveries').length?0:-1;refresh();persist();});
