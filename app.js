@@ -50,10 +50,10 @@ function renderLibrary(){
   const list=$('monument-list');list.replaceChildren();
   for(const m of visible){
     const button=document.createElement('button');button.className='monument'+(m===state.monument?' active':'');button.setAttribute('role','option');button.setAttribute('aria-selected',String(m===state.monument));
-    const icon=document.createElement('span');icon.className='monument-icon';icon.textContent=m.category==='Cave'?'◇':m.isSafeZone?'⌂':'▱';
+    const icon=document.createElement('span');icon.className='monument-icon';icon.setAttribute('aria-hidden','true');icon.textContent=m.isSafeZone?'⌂':m.category==='Harbor'?'⚓':'▦';
     const text=document.createElement('span'),name=document.createElement('span'),cat=document.createElement('span');name.className='monument-name';name.textContent=m.name;cat.className='monument-category';cat.textContent=m.category;text.append(name,cat);button.append(icon,text);
     const counts=document.createElement('span');counts.className='monument-counts';
-    for(const [tab,label] of [['spawns','Trailer spawns'],['trucks','Truck spawns'],['deliveries','Delivery zones']]){const n=points(state.config,m,tab).length,count=document.createElement('span');count.className='count-'+tab;count.textContent=n;count.title=`${n} ${label.toLowerCase()}`;count.setAttribute('aria-label',count.title);counts.append(count);}button.append(counts);
+    for(const [tab,label] of [['spawns','Trailer spawns'],['trucks','Truck spawns'],['deliveries','Delivery zones']]){const n=points(state.config,m,tab).length,count=document.createElement('span');count.className='count-'+tab;count.textContent=n;count.dataset.empty=String(n===0);count.title=`${n} ${label.toLowerCase()}`;count.setAttribute('aria-label',count.title);counts.append(count);}button.append(counts);
     button.addEventListener('click',()=>selectMonument(m));list.append(button);
   }
   if(!visible.length){const empty=document.createElement('div');empty.className='no-results';empty.textContent='No matching monuments. Try a different name or category.';list.append(empty);}
@@ -64,8 +64,9 @@ function refresh(){
   const list=points(state.config,state.monument,state.tab);state.index=Math.min(state.index,list.length-1);
   const options={...truckDefaults,...state.config['Event trucks']};
   $('truck-settings').hidden=state.tab!=='trucks';
+  document.body.dataset.tab=state.tab;
   $('truck-preview-section').hidden=state.tab!=='trucks';
-  $('preview-section').hidden=state.tab==='trucks';
+  $('preview-section').hidden=state.tab==='trucks'||state.tab==='deliveries';
   if(document.activeElement!==$('truck-paths')) $('truck-paths').value=(state.config['Truck prefabs']??defaultTruckPrefabs).join('\n');
   $('tab-trucks').classList.toggle('active',state.tab==='trucks');
   $('truck-count').textContent=points(state.config,state.monument,'trucks').length;
@@ -78,7 +79,7 @@ function refresh(){
   $('spawn-count').textContent=points(state.config,state.monument,'spawns').length;$('delivery-count').textContent=points(state.config,state.monument,'deliveries').length;
   $('point-list-title').textContent=state.tab==='trucks'?'TRUCK SPAWNS':state.tab!=='deliveries'?'TRAILER SPAWNS':'DELIVERY SPHERES';$('add-point').textContent=state.tab!=='deliveries'?'+ Add point':'+ Add zone';
   const target=$('point-list');target.replaceChildren();
-  list.forEach((p,i)=>{const b=document.createElement('button');b.className=`point-row ${state.tab==='deliveries'?'delivery ':''}${i===state.index?'selected':''}`;const num=document.createElement('span');num.className='point-index';num.textContent=String(i+1).padStart(2,'0');const title=document.createElement('span');title.textContent=state.tab==='trucks'?'Truck spawn':state.tab!=='deliveries'?'Trailer spawn':'Drop-off zone';const pos=document.createElement('span');pos.className='point-pos';pos.textContent=state.tab!=='deliveries'?`${p['Local rotation'].y.toFixed(0)}°`:`r ${p.Radius.toFixed(1)} m`;b.append(num,title,pos);b.addEventListener('click',()=>{state.index=i;setPlacing(false);refresh();persist();});target.append(b);});
+  list.forEach((p,i)=>{const b=document.createElement('button');b.className=`point-row ${state.tab==='deliveries'?'delivery ':state.tab==='trucks'?'truck ':''}${i===state.index?'selected':''}`;const num=document.createElement('span');num.className='point-index';num.textContent=String(i+1).padStart(2,'0');const title=document.createElement('span');title.textContent=state.tab==='trucks'?'Truck spawn':state.tab!=='deliveries'?'Trailer spawn':'Drop-off zone';const pos=document.createElement('span');pos.className='point-pos';pos.textContent=state.tab!=='deliveries'?`${p['Local rotation'].y.toFixed(0)}°`:`r ${p.Radius.toFixed(1)} m`;b.append(num,title,pos);b.addEventListener('click',()=>{state.index=i;setPlacing(false);refresh();persist();});target.append(b);});
   const p=selectedPoint();$('point-inspector').hidden=!p;$('inspector-empty').hidden=!!p;$('rotation-fields').hidden=state.tab==='deliveries';$('radius-fields').hidden=state.tab!=='deliveries';
   $('selected-title').textContent=`${state.tab==='trucks'?'Truck':state.tab!=='deliveries'?'Spawn':'Delivery zone'} ${String(state.index+1).padStart(2,'0')}`;
   if(!p){$('inspector-empty').querySelector('strong').textContent=list.length?'No selection':(state.tab==='trucks'?'No truck spawns':state.tab!=='deliveries'?'No trailer spawns':'No delivery zones');$('inspector-empty').querySelector('p').textContent=list.length?'Click a truck, trailer or zone, or choose one from the list to edit.':'Add a point, then use Place to position it.';}
@@ -93,9 +94,9 @@ function disposeTree(root){if(!root)return;root.traverse(o=>{o.geometry?.dispose
 function clearGroup(root){for(const c of [...root.children]){c.removeFromParent();c.traverse(o=>{if(o.userData.ownedGeometry)o.geometry?.dispose();if(o.userData.ownedMaterial)for(const m of (Array.isArray(o.material)?o.material:[o.material]))m?.dispose();});}}
 function own(object){object.userData.ownedGeometry=true;object.userData.ownedMaterial=true;return object;}
 function initScene(){
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.setClearColor(0x374343);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;$('viewport').prepend(renderer.domElement);
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.setClearColor(0x3c444c);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;$('viewport').prepend(renderer.domElement);
   renderer.domElement.setAttribute('aria-label','3D monument. Right mouse looks around; WASD flies through the scene. Q and E move down and up. Shift moves faster. Use Place to position a point.');renderer.domElement.tabIndex=0;
-  scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x374343,.00075);scene.add(new THREE.HemisphereLight(0xe4e8ed,0x60646b,1.5));const sun=new THREE.DirectionalLight(0xffffff,1.8);sun.position.set(-160,240,100);scene.add(sun);
+  scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x3c444c,.00075);scene.add(new THREE.HemisphereLight(0xe4e8ed,0x60646b,1.5));const sun=new THREE.DirectionalLight(0xffffff,1.8);sun.position.set(-160,240,100);scene.add(sun);
   camera=new THREE.PerspectiveCamera(48,1,.1,12000);camera.position.set(80,65,85);
   orbit=new OrbitControls(camera,renderer.domElement);orbit.mouseButtons.RIGHT=THREE.MOUSE.ROTATE;orbit.enableDamping=true;orbit.dampingFactor=.12;orbit.maxPolarAngle=Math.PI*.93;orbit.minDistance=.8;orbit.maxDistance=4000;orbit.addEventListener('change',invalidate);orbit.enabled=false;
   fly=new FlyControls(camera,renderer.domElement,invalidate,looking=>{document.body.classList.toggle('mouse-look',looking);if(gizmo){gizmo.enabled=!looking&&!state.placing;gizmo.getHelper().visible=!looking&&!!selectedPoint();}},()=>!state.placing&&!gizmo?.axis&&!gizmo?.dragging);
@@ -128,7 +129,7 @@ function handleViewportClick(e){
   if(state.placing){const hit=raycaster.intersectObjects(solidMeshes,false)[0];if(!hit){toast('Click a monument or terrain surface.');return;}if(!selectedPoint()){addPoint(fromView(hit.point));setPlacing(false);return;}edit(()=>{const p=fromView(hit.point);p.y=round(p.y+(state.tab!=='deliveries'?activeGroundOffset():0));selectedPoint()['Local position']=p;});setPlacing(false);return;}
   const hit=raycaster.intersectObjects([zoneRoot,trailerRoot],true).find(h=>h.object.userData.pointIndex!==undefined);if(hit){state.tab=hit.object.userData.tab;state.index=hit.object.userData.pointIndex;refresh();persist();}else{state.index=-1;refresh();persist();}
 }
-function setPlacing(value){state.placing=value;document.body.classList.toggle('placing',value);$('tool-place').classList.toggle('active',value);$('placement-hint').textContent=value?'Click a surface to place the selected point · Esc to cancel':(navigation==='fly'?'Mouse drag look · WASD fly · Q/E down/up · Shift faster':'Drag to orbit · Right-drag to pan · Scroll to zoom');if(gizmo)gizmo.enabled=!value&&!fly?.looking;}
+function setPlacing(value){state.placing=value;document.body.classList.toggle('placing',value);$('tool-place').classList.toggle('active',value);$('placement-hint').textContent=value?'Click a surface to place the selected point · Esc to cancel':(navigation==='fly'?'Mouse drag look · WASD fly · Q/E down/up · Shift faster':'Drag to orbit · Right-drag to rotate · Scroll to zoom');if(gizmo)gizmo.enabled=!value&&!fly?.looking;}
 function setMode(mode){state.mode=mode;gizmo.setMode(mode);$('tool-move').classList.toggle('active',mode==='translate');$('tool-rotate').classList.toggle('active',mode==='rotate');setPlacing(false);syncProxy();invalidate();}
 function updateSnap(){const enabled=$('snap-enabled').checked||fineAdjust;gizmo?.setTranslationSnap(enabled?(fineAdjust?.01:Number($('snap-step').value)):null);gizmo?.setRotationSnap(enabled?(fineAdjust?Math.PI/180:Math.PI/12):null);}
 function syncProxy(){if(!gizmo)return;syncing=true;const p=selectedPoint();if(p){proxy.position.set(...toView(p['Local position']));proxy.quaternion.copy(quatFromUnity(p['Local rotation']));gizmo.attach(proxy);gizmo.enabled=!state.placing&&!fly?.looking;gizmo.visible=true;if(state.tab==='deliveries'&&state.mode==='rotate'){state.mode='translate';gizmo.setMode('translate');$('tool-move').classList.add('active');$('tool-rotate').classList.remove('active');}}else gizmo.detach();$('tool-rotate').disabled=state.tab==='deliveries'||!p;syncing=false;}
